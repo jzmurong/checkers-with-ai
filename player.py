@@ -16,7 +16,7 @@ import urllib.request
 
 import engine
 
-BASE = "http://localhost:8765"
+BASE = "http://localhost:8766"
 ME = None   # set by --name
 
 

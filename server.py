@@ -1,6 +1,6 @@
 """跳棋服务端：管着唯一的一块棋盘。网页和 AI 玩家都找它看棋、落子，所以两边看到的永远一样。
 
-启动：python3 server.py   然后打开 http://localhost:8765
+启动：python3 server.py   然后打开 http://localhost:8766
 """
 import json
 import os
@@ -10,7 +10,7 @@ from urllib.parse import parse_qs, urlparse
 
 import engine
 
-PORT = 8765
+PORT = 8766
 ROOT = os.path.dirname(os.path.abspath(__file__))
 STATE_FILE = os.path.join(ROOT, "state.json")
 LOCK = threading.Lock()

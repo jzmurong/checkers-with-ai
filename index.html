@@ -105,38 +105,448 @@
   }
   .join-box input:focus { border-color: #A28AD0; }
   .join-box button { margin-top: 12px; width: 100%; font-size: 15px; padding: 10px; }
+  /* Language switcher */
+  .lang-sw {
+    position: fixed; top: 12px; right: 12px; z-index: 200;
+  }
+  .lang-btn {
+    font-size: 13px; background: var(--card); border: 1.5px solid var(--line);
+    border-radius: 10px; padding: 4px 10px; cursor: pointer; color: var(--ink-soft);
+    display: flex; align-items: center; gap: 4px;
+  }
+  .lang-btn:hover { background: #F7F1E8; }
+  .lang-menu {
+    display: none; position: absolute; top: 32px; right: 0;
+    background: var(--card); border: 1.5px solid var(--line); border-radius: 12px;
+    padding: 4px 0; min-width: 130px; box-shadow: 0 4px 16px rgba(0,0,0,.08);
+  }
+  .lang-menu.open { display: block; }
+  .lang-menu button {
+    display: block; width: 100%; text-align: left; border: none; background: none;
+    padding: 6px 14px; font-size: 13px; color: var(--ink); cursor: pointer; margin: 0;
+  }
+  .lang-menu button:hover { background: #F7F1E8; }
+  .lang-menu button.active { color: #A28AD0; font-weight: 600; }
 </style>
 </head>
 <body>
+
+  <!-- Language switcher -->
+  <div class="lang-sw">
+    <div class="lang-btn" id="lang-btn">&#127760; <span id="lang-label">中文</span></div>
+    <div class="lang-menu" id="lang-menu"></div>
+  </div>
+
   <!-- Join dialog -->
   <div class="join-overlay" id="join-overlay">
     <div class="join-box">
-      <h2>Checkers with AI</h2>
-      <p>Enter your name to join</p>
-      <input id="join-name" type="text" placeholder="Your name" maxlength="20" autofocus>
-      <button id="join-btn">Join</button>
+      <h2 id="join-title">Checkers with AI</h2>
+      <p id="join-subtitle"></p>
+      <input id="join-name" type="text" maxlength="20" autofocus>
+      <button id="join-btn"></button>
     </div>
   </div>
 
-  <div class="title">Checkers with AI</div>
+  <div class="title" id="page-title"></div>
   <div class="score"><span id="name-p1">P1</span><b id="score-p1">0</b><span class="colon">:</span><b id="score-p2">0</b><span id="name-p2">P2</span></div>
   <div class="bar">
-    <div class="tag" id="tag-p1"><span class="dot" id="dot-p1"></span><span class="who"><span id="label-p1">Player 1</span><span class="steps" id="steps-p1"></span></span></div>
-    <div class="msg" id="msg">Loading...</div>
-    <div class="tag right" id="tag-p2"><span class="dot" id="dot-p2"></span><span class="who"><span id="label-p2">Player 2</span><span class="steps" id="steps-p2"></span></span></div>
+    <div class="tag" id="tag-p1"><span class="dot" id="dot-p1"></span><span class="who"><span id="label-p1">-</span><span class="steps" id="steps-p1"></span></span></div>
+    <div class="msg" id="msg"></div>
+    <div class="tag right" id="tag-p2"><span class="dot" id="dot-p2"></span><span class="who"><span id="label-p2">-</span><span class="steps" id="steps-p2"></span></span></div>
   </div>
   <svg id="board" viewBox="-290 -335 580 670" aria-label="Checkers board"></svg>
   <div class="err" id="err"></div>
-  <div class="foot"><button id="reset">New Game</button></div>
+  <div class="foot"><button id="reset"></button></div>
 
 <script>
+/* ═══════ i18n ═══════ */
+const LANGS = {
+  "zh-CN": {
+    _label: "简体中文",
+    title: "跳棋 · Checkers with AI",
+    joinTitle: "跳棋 · Checkers with AI",
+    joinSub: "输入名字加入",
+    joinPlaceholder: "你的名字",
+    joinBtn: "加入",
+    waitingPlayers: "等待玩家",
+    joinToStart: "加入开始游戏",
+    waitingOpponent: "等待对手",
+    waitingOpponentSub: "让 AI 执行 player.py --name 名字 join",
+    pickSeat: "选一个角坐下",
+    pickSeatSub: "坐哪个角，就是哪个颜色",
+    sitAt: "坐{0}这里？",
+    sitAtSub: "点别的角可以换",
+    sitDown: "坐下",
+    waitingFor: "等待 {0}",
+    waitingForSub: "对方还没选座",
+    standUp: "站起来",
+    ready: "准备就绪！",
+    readySub: "{0}：{1}，你：{2}",
+    start: "开始！",
+    changeSeat: "换座位",
+    yourTurn: "你的回合",
+    yourTurnSub: "点你的棋子，再点亮起来的位置",
+    oppTurn: "{0} 的回合",
+    oppTurnSub: "等对方走棋",
+    arrivedIn: "{0} 第 {1} 步到家",
+    takeTime: "不急，慢慢走",
+    youArrivedIn: "你第 {0} 步到家！",
+    stillFinishing: "{0} 还在走",
+    youWin: "你赢了！",
+    wellPlayed: "下得漂亮",
+    xWins: "{0} 赢了！",
+    betterLuck: "下次加油",
+    arrivedStep: "{0} 第 {1} 步到家",
+    stepsBehind: "慢了 {0} 步",
+    nearlyTied: "几乎同时到家",
+    continueFinish: "继续走完",
+    newGame: "再来一局",
+    confirmReset: "再点一次确认",
+    serverOffline: "服务器离线…",
+    nSteps: "{0} 步",
+    you: "你",
+    here: "这里？",
+    colors: ["樱粉", "薄荷绿", "淡紫", "奶油黄", "奶橙", "冰蓝"],
+  },
+  "zh-TW": {
+    _label: "繁體中文",
+    title: "跳棋 · Checkers with AI",
+    joinTitle: "跳棋 · Checkers with AI",
+    joinSub: "輸入名字加入",
+    joinPlaceholder: "你的名字",
+    joinBtn: "加入",
+    waitingPlayers: "等待玩家",
+    joinToStart: "加入開始遊戲",
+    waitingOpponent: "等待對手",
+    waitingOpponentSub: "讓 AI 執行 player.py --name 名字 join",
+    pickSeat: "選一個角坐下",
+    pickSeatSub: "坐哪個角，就是哪個顏色",
+    sitAt: "坐{0}這裡？",
+    sitAtSub: "點別的角可以換",
+    sitDown: "坐下",
+    waitingFor: "等待 {0}",
+    waitingForSub: "對方還沒選座",
+    standUp: "站起來",
+    ready: "準備就緒！",
+    readySub: "{0}：{1}，你：{2}",
+    start: "開始！",
+    changeSeat: "換座位",
+    yourTurn: "你的回合",
+    yourTurnSub: "點你的棋子，再點亮起來的位置",
+    oppTurn: "{0} 的回合",
+    oppTurnSub: "等對方走棋",
+    arrivedIn: "{0} 第 {1} 步到家",
+    takeTime: "不急，慢慢走",
+    youArrivedIn: "你第 {0} 步到家！",
+    stillFinishing: "{0} 還在走",
+    youWin: "你贏了！",
+    wellPlayed: "下得漂亮",
+    xWins: "{0} 贏了！",
+    betterLuck: "下次加油",
+    arrivedStep: "{0} 第 {1} 步到家",
+    stepsBehind: "慢了 {0} 步",
+    nearlyTied: "幾乎同時到家",
+    continueFinish: "繼續走完",
+    newGame: "再來一局",
+    confirmReset: "再點一次確認",
+    serverOffline: "伺服器離線…",
+    nSteps: "{0} 步",
+    you: "你",
+    here: "這裡？",
+    colors: ["櫻粉", "薄荷綠", "淡紫", "奶油黃", "奶橙", "冰藍"],
+  },
+  en: {
+    _label: "English",
+    title: "Checkers with AI",
+    joinTitle: "Checkers with AI",
+    joinSub: "Enter your name to join",
+    joinPlaceholder: "Your name",
+    joinBtn: "Join",
+    waitingPlayers: "Waiting for players",
+    joinToStart: "Join to start a game",
+    waitingOpponent: "Waiting for opponent",
+    waitingOpponentSub: "Have the AI run player.py --name NAME join",
+    pickSeat: "Pick a corner for your seat",
+    pickSeatSub: "Your corner is your color",
+    sitAt: "Sit at {0}?",
+    sitAtSub: "Click another corner to change",
+    sitDown: "Sit down",
+    waitingFor: "Waiting for {0}",
+    waitingForSub: "They need to pick a seat",
+    standUp: "Stand up",
+    ready: "Ready!",
+    readySub: "{0}: {1}, You: {2}",
+    start: "Start!",
+    changeSeat: "Change seat",
+    yourTurn: "Your turn",
+    yourTurnSub: "Click your piece, then click a target",
+    oppTurn: "{0}'s turn",
+    oppTurnSub: "Waiting for them to move",
+    arrivedIn: "{0} arrived in {1} steps",
+    takeTime: "Take your time finishing",
+    youArrivedIn: "You arrived in {0} steps!",
+    stillFinishing: "{0} is still finishing",
+    youWin: "You win!",
+    wellPlayed: "Well played",
+    xWins: "{0} wins!",
+    betterLuck: "Better luck next time",
+    arrivedStep: "{0} arrived at step {1}",
+    stepsBehind: "{0} steps behind",
+    nearlyTied: "nearly tied",
+    continueFinish: "Continue to finish",
+    newGame: "New game",
+    confirmReset: "Click again to confirm",
+    serverOffline: "Server offline...",
+    nSteps: "{0} steps",
+    you: "You",
+    here: "Here?",
+    colors: ["Pink", "Mint", "Lilac", "Cream", "Peach", "Sky"],
+  },
+  ja: {
+    _label: "日本語",
+    title: "チェッカー with AI",
+    joinTitle: "チェッカー with AI",
+    joinSub: "名前を入力して参加",
+    joinPlaceholder: "あなたの名前",
+    joinBtn: "参加",
+    waitingPlayers: "プレイヤー待ち",
+    joinToStart: "参加してゲーム開始",
+    waitingOpponent: "相手を待っています",
+    waitingOpponentSub: "AIに player.py --name 名前 join を実行してもらおう",
+    pickSeat: "角を選んで座ろう",
+    pickSeatSub: "座った角の色があなたの色",
+    sitAt: "{0}に座る？",
+    sitAtSub: "別の角をクリックで変更",
+    sitDown: "座る",
+    waitingFor: "{0} を待っています",
+    waitingForSub: "相手がまだ席を選んでいません",
+    standUp: "立つ",
+    ready: "準備完了！",
+    readySub: "{0}：{1}、あなた：{2}",
+    start: "開始！",
+    changeSeat: "席を変える",
+    yourTurn: "あなたの番",
+    yourTurnSub: "駒をクリックしてから、移動先をクリック",
+    oppTurn: "{0} の番",
+    oppTurnSub: "相手の手を待っています",
+    arrivedIn: "{0} が {1} 手でゴール",
+    takeTime: "ゆっくりどうぞ",
+    youArrivedIn: "あなたは {0} 手でゴール！",
+    stillFinishing: "{0} はまだ移動中",
+    youWin: "あなたの勝ち！",
+    wellPlayed: "お見事",
+    xWins: "{0} の勝ち！",
+    betterLuck: "次はがんばろう",
+    arrivedStep: "{0} は {1} 手目でゴール",
+    stepsBehind: "{0} 手差",
+    nearlyTied: "ほぼ同着",
+    continueFinish: "最後まで歩く",
+    newGame: "もう一局",
+    confirmReset: "もう一度クリックで確認",
+    serverOffline: "サーバーオフライン…",
+    nSteps: "{0} 手",
+    you: "あなた",
+    here: "ここ？",
+    colors: ["ピンク", "ミント", "ライラック", "クリーム", "ピーチ", "スカイ"],
+  },
+  fr: {
+    _label: "Français",
+    title: "Dames chinoises avec IA",
+    joinTitle: "Dames chinoises avec IA",
+    joinSub: "Entrez votre nom pour rejoindre",
+    joinPlaceholder: "Votre nom",
+    joinBtn: "Rejoindre",
+    waitingPlayers: "En attente de joueurs",
+    joinToStart: "Rejoignez pour commencer",
+    waitingOpponent: "En attente de l'adversaire",
+    waitingOpponentSub: "Faites exécuter player.py --name NOM join par l'IA",
+    pickSeat: "Choisissez un coin",
+    pickSeatSub: "Votre coin est votre couleur",
+    sitAt: "S'asseoir au {0} ?",
+    sitAtSub: "Cliquez sur un autre coin pour changer",
+    sitDown: "S'asseoir",
+    waitingFor: "En attente de {0}",
+    waitingForSub: "L'adversaire n'a pas encore choisi",
+    standUp: "Se lever",
+    ready: "Prêt !",
+    readySub: "{0} : {1}, Vous : {2}",
+    start: "Commencer !",
+    changeSeat: "Changer de place",
+    yourTurn: "Votre tour",
+    yourTurnSub: "Cliquez sur votre pion, puis sur la cible",
+    oppTurn: "Tour de {0}",
+    oppTurnSub: "En attente de son coup",
+    arrivedIn: "{0} est arrivé en {1} coups",
+    takeTime: "Prenez votre temps",
+    youArrivedIn: "Vous êtes arrivé en {0} coups !",
+    stillFinishing: "{0} continue de jouer",
+    youWin: "Vous avez gagné !",
+    wellPlayed: "Bien joué",
+    xWins: "{0} a gagné !",
+    betterLuck: "La prochaine sera la bonne",
+    arrivedStep: "{0} est arrivé au coup {1}",
+    stepsBehind: "{0} coups de retard",
+    nearlyTied: "quasi à égalité",
+    continueFinish: "Continuer",
+    newGame: "Nouvelle partie",
+    confirmReset: "Cliquez encore pour confirmer",
+    serverOffline: "Serveur hors ligne…",
+    nSteps: "{0} coups",
+    you: "Vous",
+    here: "Ici ?",
+    colors: ["Rose", "Menthe", "Lilas", "Crème", "Pêche", "Ciel"],
+  },
+  es: {
+    _label: "Español",
+    title: "Damas chinas con IA",
+    joinTitle: "Damas chinas con IA",
+    joinSub: "Escribe tu nombre para unirte",
+    joinPlaceholder: "Tu nombre",
+    joinBtn: "Unirse",
+    waitingPlayers: "Esperando jugadores",
+    joinToStart: "Únete para empezar",
+    waitingOpponent: "Esperando al oponente",
+    waitingOpponentSub: "Haz que la IA ejecute player.py --name NOMBRE join",
+    pickSeat: "Elige una esquina",
+    pickSeatSub: "Tu esquina es tu color",
+    sitAt: "¿Sentarse en {0}?",
+    sitAtSub: "Haz clic en otra esquina para cambiar",
+    sitDown: "Sentarse",
+    waitingFor: "Esperando a {0}",
+    waitingForSub: "El oponente aún no ha elegido",
+    standUp: "Levantarse",
+    ready: "¡Listo!",
+    readySub: "{0}: {1}, Tú: {2}",
+    start: "¡Empezar!",
+    changeSeat: "Cambiar asiento",
+    yourTurn: "Tu turno",
+    yourTurnSub: "Haz clic en tu pieza y luego en el destino",
+    oppTurn: "Turno de {0}",
+    oppTurnSub: "Esperando su jugada",
+    arrivedIn: "{0} llegó en {1} pasos",
+    takeTime: "Tómate tu tiempo",
+    youArrivedIn: "¡Llegaste en {0} pasos!",
+    stillFinishing: "{0} sigue jugando",
+    youWin: "¡Ganaste!",
+    wellPlayed: "Bien jugado",
+    xWins: "¡{0} gana!",
+    betterLuck: "Mejor suerte la próxima",
+    arrivedStep: "{0} llegó en el paso {1}",
+    stepsBehind: "{0} pasos atrás",
+    nearlyTied: "casi empatados",
+    continueFinish: "Seguir jugando",
+    newGame: "Nueva partida",
+    confirmReset: "Clic otra vez para confirmar",
+    serverOffline: "Servidor desconectado…",
+    nSteps: "{0} pasos",
+    you: "Tú",
+    here: "¿Aquí?",
+    colors: ["Rosa", "Menta", "Lila", "Crema", "Melocotón", "Cielo"],
+  },
+  ru: {
+    _label: "Русский",
+    title: "Шашки с ИИ",
+    joinTitle: "Шашки с ИИ",
+    joinSub: "Введите имя, чтобы присоединиться",
+    joinPlaceholder: "Ваше имя",
+    joinBtn: "Войти",
+    waitingPlayers: "Ожидание игроков",
+    joinToStart: "Присоединяйтесь",
+    waitingOpponent: "Ожидание соперника",
+    waitingOpponentSub: "Пусть ИИ выполнит player.py --name ИМЯ join",
+    pickSeat: "Выберите угол",
+    pickSeatSub: "Ваш угол — ваш цвет",
+    sitAt: "Сесть на {0}?",
+    sitAtSub: "Нажмите на другой угол, чтобы сменить",
+    sitDown: "Сесть",
+    waitingFor: "Ожидание {0}",
+    waitingForSub: "Соперник ещё не выбрал место",
+    standUp: "Встать",
+    ready: "Готово!",
+    readySub: "{0}: {1}, Вы: {2}",
+    start: "Начать!",
+    changeSeat: "Сменить место",
+    yourTurn: "Ваш ход",
+    yourTurnSub: "Нажмите на свою фишку, затем на цель",
+    oppTurn: "Ход {0}",
+    oppTurnSub: "Ожидание хода соперника",
+    arrivedIn: "{0} дошёл за {1} ходов",
+    takeTime: "Не торопитесь",
+    youArrivedIn: "Вы дошли за {0} ходов!",
+    stillFinishing: "{0} ещё идёт",
+    youWin: "Вы победили!",
+    wellPlayed: "Отличная игра",
+    xWins: "{0} победил!",
+    betterLuck: "Повезёт в следующий раз",
+    arrivedStep: "{0} дошёл на ходу {1}",
+    stepsBehind: "отставание {0} ходов",
+    nearlyTied: "почти вничью",
+    continueFinish: "Продолжить",
+    newGame: "Новая игра",
+    confirmReset: "Нажмите ещё раз",
+    serverOffline: "Сервер не отвечает…",
+    nSteps: "{0} ходов",
+    you: "Вы",
+    here: "Сюда?",
+    colors: ["Розовый", "Мятный", "Сиреневый", "Кремовый", "Персиковый", "Голубой"],
+  },
+};
+
+let curLang = "zh-CN";
+try { const s = localStorage.getItem("checkers-lang"); if (s && LANGS[s]) curLang = s; } catch(e) {}
+
+function T(key, ...args) {
+  const s = (LANGS[curLang] || LANGS["zh-CN"])[key] || (LANGS["zh-CN"][key]) || key;
+  return s.replace(/\{(\d+)\}/g, (_, i) => args[+i] !== undefined ? args[+i] : _);
+}
+
+function colorName(idx) {
+  const c = (LANGS[curLang] || LANGS["zh-CN"]).colors;
+  return c ? c[idx] : String(idx);
+}
+
+function setLang(lang) {
+  curLang = lang;
+  try { localStorage.setItem("checkers-lang", lang); } catch(e) {}
+  document.getElementById("lang-label").textContent = LANGS[lang]._label;
+  document.getElementById("page-title").textContent = T("title");
+  document.getElementById("join-title").textContent = T("joinTitle");
+  document.getElementById("join-subtitle").textContent = T("joinSub");
+  document.getElementById("join-name").placeholder = T("joinPlaceholder");
+  document.getElementById("join-btn").textContent = T("joinBtn");
+  document.getElementById("reset").textContent = T("newGame");
+  buildLangMenu();
+  if (STATE) draw();
+}
+
+// Language menu
+function buildLangMenu() {
+  const menu = document.getElementById("lang-menu");
+  menu.innerHTML = "";
+  for (const [code, pack] of Object.entries(LANGS)) {
+    const b = document.createElement("button");
+    b.textContent = pack._label;
+    if (code === curLang) b.className = "active";
+    b.onclick = (e) => { e.stopPropagation(); setLang(code); menu.classList.remove("open"); };
+    menu.appendChild(b);
+  }
+}
+
+document.getElementById("lang-btn").onclick = () => {
+  document.getElementById("lang-menu").classList.toggle("open");
+};
+document.addEventListener("click", (e) => {
+  if (!e.target.closest(".lang-sw")) document.getElementById("lang-menu").classList.remove("open");
+});
+
+/* ═══════ Game logic ═══════ */
 const PALETTE = [
-  { name: "Pink",   fill: "#F7BDD0", stroke: "#DE8FAC", tint: "#FCE9F0" },
-  { name: "Mint",   fill: "#ABE3CC", stroke: "#6FC2A0", tint: "#E4F6EE" },
-  { name: "Lilac",  fill: "#CDB8EC", stroke: "#A28AD0", tint: "#EFE8FB" },
-  { name: "Cream",  fill: "#F8E09E", stroke: "#D9B45C", tint: "#FCF4DE" },
-  { name: "Peach",  fill: "#F9C7A0", stroke: "#E19B68", tint: "#FDEDE1" },
-  { name: "Sky",    fill: "#A9D6F2", stroke: "#70AFD9", tint: "#E5F3FC" },
+  { fill: "#F7BDD0", stroke: "#DE8FAC", tint: "#FCE9F0" },
+  { fill: "#ABE3CC", stroke: "#6FC2A0", tint: "#E4F6EE" },
+  { fill: "#CDB8EC", stroke: "#A28AD0", tint: "#EFE8FB" },
+  { fill: "#F8E09E", stroke: "#D9B45C", tint: "#FCF4DE" },
+  { fill: "#F9C7A0", stroke: "#E19B68", tint: "#FDEDE1" },
+  { fill: "#A9D6F2", stroke: "#70AFD9", tint: "#E5F3FC" },
 ];
 const S = 24;
 const NS = "http://www.w3.org/2000/svg";
@@ -144,7 +554,7 @@ const svg = document.getElementById("board");
 let BOARD = null, STATE = null, selected = null, targets = {}, previewSeat = null;
 let animating = false, hidePiece = null;
 let boardRotation = 0;
-let myName = null;      // set after join
+let myName = null;
 
 const px = p => [Math.sqrt(3) * (p.x + p.y / 2) * S, 1.5 * p.y * S];
 const dist = (a, b) => (Math.abs(a.x - b.x) + Math.abs(a.y - b.y) + Math.abs(a.z - b.z)) / 2;
@@ -292,8 +702,8 @@ function draw() {
   const labels = [];
   const opp = opponentName();
   if (["setup", "waiting_second_seat", "ready"].includes(STATE.phase)) {
-    if (myName && STATE.seats[myName] !== undefined) labels.push([STATE.seats[myName], "You"]);
-    else if (previewSeat !== null) labels.push([previewSeat, "Here?"]);
+    if (myName && STATE.seats[myName] !== undefined) labels.push([STATE.seats[myName], T("you")]);
+    else if (previewSeat !== null) labels.push([previewSeat, T("here")]);
     if (opp && STATE.seats[opp] !== undefined) labels.push([STATE.seats[opp], opp]);
   }
   for (const [s, text] of labels) {
@@ -327,11 +737,10 @@ function drawBar() {
   const players = STATE.players || [];
   const opp = opponentName();
 
-  // Update player name labels
   document.getElementById("name-p1").textContent = players[0] || "P1";
   document.getElementById("name-p2").textContent = players[1] || "P2";
-  document.getElementById("label-p1").textContent = players[0] || "Player 1";
-  document.getElementById("label-p2").textContent = players[1] || "Player 2";
+  document.getElementById("label-p1").textContent = players[0] || "P1";
+  document.getElementById("label-p2").textContent = players[1] || "P2";
   document.getElementById("score-p1").textContent = score[players[0]] || 0;
   document.getElementById("score-p2").textContent = score[players[1]] || 0;
 
@@ -352,15 +761,15 @@ function drawBar() {
     }
     tag.classList.toggle("active", inGame && who && STATE.turn === who);
     document.getElementById("steps-" + suffix).textContent =
-      (inGame || STATE.phase === "over") && who ? (counts[who] || 0) + " steps" : "";
+      (inGame || STATE.phase === "over") && who ? T("nSteps", counts[who] || 0) : "";
     if (s !== null && s !== undefined) scoreEl.style.color = PALETTE[s].stroke;
     else scoreEl.style.color = "";
   }
 
   const ph = STATE.phase;
-  const addBtn = (text, fn, cls) => {
+  const addBtn = (textKey, fn, cls, ...args) => {
     const b = document.createElement("button");
-    b.textContent = text;
+    b.textContent = T(textKey, ...args);
     if (cls) b.className = cls;
     b.onclick = fn;
     msg.appendChild(b);
@@ -369,59 +778,59 @@ function drawBar() {
   if (ph === "waiting_players") {
     const n = players.length;
     if (n === 0) {
-      msg.innerHTML = 'Waiting for players<span class="sub">Join to start a game</span>';
+      msg.innerHTML = `${T("waitingPlayers")}<span class="sub">${T("joinToStart")}</span>`;
     } else if (n === 1 && players[0] === myName) {
-      msg.innerHTML = '<span class="thinking">Waiting for opponent</span><span class="sub">Have the AI run player.py --name NAME join</span>';
+      msg.innerHTML = `<span class="thinking">${T("waitingOpponent")}</span><span class="sub">${T("waitingOpponentSub")}</span>`;
     } else {
-      msg.innerHTML = '<span class="thinking">Waiting for players</span>';
+      msg.innerHTML = `<span class="thinking">${T("waitingPlayers")}</span>`;
     }
   } else if (ph === "setup" && previewSeat === null) {
-    msg.innerHTML = 'Pick a corner for your seat<span class="sub">Your corner is your color</span>';
+    msg.innerHTML = `${T("pickSeat")}<span class="sub">${T("pickSeatSub")}</span>`;
   } else if (ph === "setup") {
-    msg.innerHTML = `Sit at ${PALETTE[previewSeat].name}?<span class="sub">Click another corner to change</span>`;
-    addBtn("Sit down", sitDown);
+    msg.innerHTML = `${T("sitAt", colorName(previewSeat))}<span class="sub">${T("sitAtSub")}</span>`;
+    addBtn("sitDown", sitDown);
   } else if (ph === "waiting_second_seat") {
-    msg.innerHTML = `<span class="thinking">Waiting for ${opp || "opponent"}</span><span class="sub">They need to pick a seat</span>`;
-    addBtn("Stand up", standUp, "small");
+    msg.innerHTML = `<span class="thinking">${T("waitingFor", opp || "?")}</span><span class="sub">${T("waitingForSub")}</span>`;
+    addBtn("standUp", standUp, "small");
   } else if (ph === "ready") {
     const oppSeat = opp ? STATE.seats[opp] : null;
     const mySeat = myName ? STATE.seats[myName] : null;
-    const oppColor = oppSeat !== null ? PALETTE[oppSeat].name : "?";
-    const myColor = mySeat !== null ? PALETTE[mySeat].name : "?";
-    msg.innerHTML = `Ready!<span class="sub">${opp || "Opponent"}: ${oppColor}, You: ${myColor}</span>`;
-    addBtn("Start!", startGame);
-    addBtn("Change seat", standUp, "small");
+    const oppColor = oppSeat !== null ? colorName(oppSeat) : "?";
+    const myColor = mySeat !== null ? colorName(mySeat) : "?";
+    msg.innerHTML = `${T("ready")}<span class="sub">${T("readySub", opp || "?", oppColor, myColor)}</span>`;
+    addBtn("start", startGame);
+    addBtn("changeSeat", standUp, "small");
   } else if (ph === "playing" && STATE.turn === myName) {
-    msg.innerHTML = 'Your turn<span class="sub">Click your piece, then click a target</span>';
+    msg.innerHTML = `${T("yourTurn")}<span class="sub">${T("yourTurnSub")}</span>`;
   } else if (ph === "playing") {
-    msg.innerHTML = `<span class="thinking">${STATE.turn}'s turn</span><span class="sub">Waiting for them to move</span>`;
+    msg.innerHTML = `<span class="thinking">${T("oppTurn", STATE.turn)}</span><span class="sub">${T("oppTurnSub")}</span>`;
   } else if (ph === "finishing" && STATE.turn === myName) {
     const w = STATE.winner;
     const wSteps = counts[w] || "?";
-    msg.innerHTML = `${w} arrived in ${wSteps} steps<span class="sub">Take your time finishing</span>`;
+    msg.innerHTML = `${T("arrivedIn", w, wSteps)}<span class="sub">${T("takeTime")}</span>`;
   } else if (ph === "finishing") {
     const mySteps = counts[myName] || "?";
-    msg.innerHTML = `You arrived in ${mySteps} steps!<span class="sub">${STATE.turn} is still finishing</span>`;
+    msg.innerHTML = `${T("youArrivedIn", mySteps)}<span class="sub">${T("stillFinishing", STATE.turn)}</span>`;
   } else if (ph === "over") {
     const winner = STATE.winner;
     const loser = opp === winner ? myName : opp;
     if (winner === myName) {
-      msg.innerHTML = 'You win!<span class="sub">Well played</span>';
+      msg.innerHTML = `${T("youWin")}<span class="sub">${T("wellPlayed")}</span>`;
     } else {
-      msg.innerHTML = `${winner} wins!<span class="sub">Better luck next time</span>`;
+      msg.innerHTML = `${T("xWins", winner)}<span class="sub">${T("betterLuck")}</span>`;
     }
     if (loser && allHome(loser)) {
       const d = (counts[loser] || 0) - (counts[winner] || 0);
       const sub = document.createElement("span");
       sub.className = "sub";
-      sub.textContent = `${loser} arrived at step ${counts[loser] || "?"}` +
-        (d > 0 ? `, ${d} steps behind` : ", nearly tied");
+      sub.textContent = T("arrivedStep", loser, counts[loser] || "?") + ", " +
+        (d > 0 ? T("stepsBehind", d) : T("nearlyTied"));
       msg.appendChild(sub);
     } else {
-      addBtn("Continue to finish", continueGame, "small");
+      addBtn("continueFinish", continueGame, "small");
     }
     const b = document.createElement("button");
-    b.textContent = "New game";
+    b.textContent = T("newGame");
     b.onclick = reset;
     msg.appendChild(b);
   }
@@ -467,10 +876,10 @@ function animateMove(path, owner) {
   function hop() {
     const [x0, y0] = pts[seg], [x1, y1] = pts[seg + 1];
     const longJump = dist(BOARD.points[path[seg]], BOARD.points[path[seg + 1]]) > 1;
-    const T = longJump ? 320 : 240, H = longJump ? 30 : 16;
+    const T2 = longJump ? 320 : 240, H = longJump ? 30 : 16;
     const t0 = performance.now();
     function fly(now) {
-      const t = Math.min(1, (now - t0) / T);
+      const t = Math.min(1, (now - t0) / T2);
       const x = x0 + (x1 - x0) * t;
       const y = y0 + (y1 - y0) * t - H * 4 * t * (1 - t);
       const s = 1 + .14 * Math.sin(Math.PI * t);
@@ -535,13 +944,13 @@ const resetBtn = document.getElementById("reset");
 async function reset() {
   if (animating) return;
   if ((STATE.phase === "playing" || STATE.phase === "finishing") && !resetArmed) {
-    resetBtn.textContent = "Click again to confirm";
-    resetArmed = setTimeout(() => { resetArmed = null; resetBtn.textContent = "New Game"; }, 3000);
+    resetBtn.textContent = T("confirmReset");
+    resetArmed = setTimeout(() => { resetArmed = null; resetBtn.textContent = T("newGame"); }, 3000);
     return;
   }
   clearTimeout(resetArmed);
   resetArmed = null;
-  resetBtn.textContent = "New Game";
+  resetBtn.textContent = T("newGame");
   previewSeat = null;
   apply(await api("/api/reset", {}));
 }
@@ -568,14 +977,14 @@ async function poll() {
     }
   } catch (e) {
     offline = true;
-    document.getElementById("msg").textContent = "Server offline...";
+    document.getElementById("msg").textContent = T("serverOffline");
   }
 }
 
 // Join flow
 const joinOverlay = document.getElementById("join-overlay");
 const joinInput = document.getElementById("join-name");
-const joinBtn = document.getElementById("join-btn");
+const joinBtnEl = document.getElementById("join-btn");
 
 async function doJoin() {
   const name = joinInput.value.trim();
@@ -592,16 +1001,17 @@ async function doJoin() {
   draw();
 }
 
-joinBtn.onclick = doJoin;
+joinBtnEl.onclick = doJoin;
 joinInput.addEventListener("keydown", e => { if (e.key === "Enter") doJoin(); });
+
+// Init
+setLang(curLang);
 
 (async () => {
   BOARD = await api("/api/board");
-  // Try to restore name from localStorage
   try {
     const saved = localStorage.getItem("checkers-my-name");
     if (saved) {
-      // Check if this name is already in the game
       const st = await api("/api/state");
       if (st.players && st.players.includes(saved)) {
         myName = saved;
@@ -613,7 +1023,6 @@ joinInput.addEventListener("keydown", e => { if (e.key === "Enter") doJoin(); })
       }
     }
   } catch (e) {}
-  // Show join dialog, but start polling for board display
   const st = await api("/api/state");
   STATE = st;
   draw();
